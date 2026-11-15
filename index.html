@@ -202,6 +202,27 @@ window.addEventListener('message',event=>{
   else {console.warn('[PUSH] 기기 저장 실패',d.message||'');pushShow();}
  }
 });
+
+// V1.9.71 TEST: first-party GitHub PWA session backup for iOS iframe restrictions.
+// The token is not treated as authorization until GAS restoreSession validates it.
+const PUNGMU_SESSION_BRIDGE='PUNGMU_SESSION_BRIDGE_V1';
+const PUNGMU_SESSION_BACKUP_KEY='pungmu_pwa_session_v2_parent';
+function allowedGASOrigin(origin){
+  try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'))}catch(e){return false}
+}
+window.addEventListener('message',event=>{
+  if(event.source!==appFrame.contentWindow||!allowedGASOrigin(event.origin)||!event.data||event.data.channel!==PUNGMU_SESSION_BRIDGE)return;
+  const d=event.data;
+  if(d.type==='SESSION_SAVE'&&typeof d.token==='string'&&d.token.length>0&&d.token.length<4096){
+    try{localStorage.setItem(PUNGMU_SESSION_BACKUP_KEY,d.token)}catch(e){console.warn('[PWA] 세션 백업 저장 실패',e)}
+  }else if(d.type==='SESSION_CLEAR'){
+    try{localStorage.removeItem(PUNGMU_SESSION_BACKUP_KEY)}catch(e){}
+  }else if(d.type==='SESSION_REQUEST'&&typeof d.requestId==='string'&&d.requestId.length<100){
+    let token='';try{token=localStorage.getItem(PUNGMU_SESSION_BACKUP_KEY)||''}catch(e){}
+    event.source.postMessage({channel:PUNGMU_SESSION_BRIDGE,type:'SESSION_REPLY',requestId:d.requestId,token},event.origin);
+  }
+});
+
 </script>
 </body>
 </html>
