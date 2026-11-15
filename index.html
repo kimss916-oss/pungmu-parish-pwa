@@ -203,25 +203,75 @@ window.addEventListener('message',event=>{
  }
 });
 
-// V1.9.71 TEST: first-party GitHub PWA session backup for iOS iframe restrictions.
-// The token is not treated as authorization until GAS restoreSession validates it.
+// V1.9.74 TEST: nested Google Apps Script frame-compatible session bridge.
+// GAS may send from a nested googleusercontent frame, not appFrame.contentWindow.
+// Only allow known Google origins, require a matching iframe ancestry when available,
+// and let GAS validate the restored token on the server before authorization.
 const PUNGMU_SESSION_BRIDGE='PUNGMU_SESSION_BRIDGE_V1';
 const PUNGMU_SESSION_BACKUP_KEY='pungmu_pwa_session_v2_parent';
+const sessionDiagnostics=[];
+const diagEnabled=new URLSearchParams(location.search).get('diag')==='1';
+function sessionDiag(message){
+  sessionDiagnostics.push(new Date().toLocaleTimeString('ko-KR')+' '+message);
+  if(sessionDiagnostics.length>35)sessionDiagnostics.shift();
+  if(diagEnabled){const out=document.getElementById('sessionDiagOutput');if(out)out.textContent=sessionDiagnostics.join('\n')}
+}
 function allowedGASOrigin(origin){
-  try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'))}catch(e){return false}
+  try{
+    const u=new URL(origin);
+    return u.protocol==='https:' && (u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'));
+  }catch(e){return false}
+}
+function isSessionFrameSource(source){
+  // Apps Script's user HTML can be a nested frame inside the script.google.com iframe.
+  // Frame ancestry is checked where cross-origin browser rules allow it.
+  if(source===appFrame.contentWindow)return true;
+  try{
+    let w=source;
+    for(let i=0;i<8&&w;i++){
+      if(w===appFrame.contentWindow)return true;
+      if(w===w.parent)break;
+      w=w.parent;
+    }
+  }catch(e){}
+  // Do not reject nested GAS messages merely because frame ancestry is inaccessible.
+  // Origin must still match the strict Google allowlist above.
+  return false;
 }
 window.addEventListener('message',event=>{
-  if(event.source!==appFrame.contentWindow||!allowedGASOrigin(event.origin)||!event.data||event.data.channel!==PUNGMU_SESSION_BRIDGE)return;
   const d=event.data;
+  if(!d||d.channel!==PUNGMU_SESSION_BRIDGE)return;
+  const originOK=allowedGASOrigin(event.origin);
+  const sourceOK=isSessionFrameSource(event.source);
+  sessionDiag('수신 '+String(d.type||'?')+' / Google 출처 '+originOK+' / 프레임 연결 '+sourceOK);
+  if(!originOK||!sourceOK)return;
   if(d.type==='SESSION_SAVE'&&typeof d.token==='string'&&d.token.length>0&&d.token.length<4096){
-    try{localStorage.setItem(PUNGMU_SESSION_BACKUP_KEY,d.token)}catch(e){console.warn('[PWA] 세션 백업 저장 실패',e)}
+    try{localStorage.setItem(PUNGMU_SESSION_BACKUP_KEY,d.token);sessionDiag('저장 성공 (토큰 값 미표시)')}
+    catch(e){sessionDiag('저장 실패 '+e.name)}
   }else if(d.type==='SESSION_CLEAR'){
-    try{localStorage.removeItem(PUNGMU_SESSION_BACKUP_KEY)}catch(e){}
+    try{localStorage.removeItem(PUNGMU_SESSION_BACKUP_KEY);sessionDiag('로그아웃 정보 삭제')}catch(e){sessionDiag('삭제 실패 '+e.name)}
   }else if(d.type==='SESSION_REQUEST'&&typeof d.requestId==='string'&&d.requestId.length<100){
-    let token='';try{token=localStorage.getItem(PUNGMU_SESSION_BACKUP_KEY)||''}catch(e){}
-    event.source.postMessage({channel:PUNGMU_SESSION_BRIDGE,type:'SESSION_REPLY',requestId:d.requestId,token},event.origin);
+    let token='';try{token=localStorage.getItem(PUNGMU_SESSION_BACKUP_KEY)||''}catch(e){sessionDiag('읽기 실패 '+e.name)}
+    sessionDiag('복원 요청 / 저장 정보 '+(token?'있음':'없음'));
+    try{event.source.postMessage({channel:PUNGMU_SESSION_BRIDGE,type:'SESSION_REPLY',requestId:d.requestId,token},event.origin);sessionDiag('복원 응답 전송')}
+    catch(e){sessionDiag('복원 응답 실패 '+e.name)}
   }
 });
+if(diagEnabled){
+  const panel=document.createElement('section');
+  panel.id='sessionDiagPanel';
+  panel.style.cssText='position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;max-height:38vh;overflow:auto;padding:10px;background:#fff;border:2px solid #285b50;border-radius:10px;box-shadow:0 2px 15px #0005;color:#142b22;font:12px/1.5 monospace';
+  panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px"><b>iOS 세션 진단 V1.9.74</b><button id="sessionDiagCopy" type="button">진단 복사</button><button id="sessionDiagHide" type="button">닫기</button></div><pre id="sessionDiagOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0"></pre>';
+  document.body.appendChild(panel);
+  document.getElementById('sessionDiagCopy').addEventListener('click',()=>{
+    const data=sessionDiagnostics.join('\n');
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(data).catch(()=>window.prompt('아래 내용을 복사하세요',data))}
+    else window.prompt('아래 내용을 복사하세요',data);
+  });
+  document.getElementById('sessionDiagHide').addEventListener('click',()=>panel.remove());
+  let exists=false;try{exists=!!localStorage.getItem(PUNGMU_SESSION_BACKUP_KEY)}catch(e){sessionDiag('초기 저장소 확인 실패 '+e.name)}
+  sessionDiag('시작 / 홈 화면 앱 '+standalone()+' / 백업 '+(exists?'있음':'없음'));
+}
 
 </script>
 </body>
