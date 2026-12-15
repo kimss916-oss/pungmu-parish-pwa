@@ -50,7 +50,7 @@ html,body{margin:0;width:100%;height:100%;background:#eef6fa;font-family:-apple-
  <header>
   <button id="memorialDialogClose" type="button" autofocus>‹ 성가대 홈</button>
   <strong id="memorialDialogTitle">위령 기도(연도)</strong>
-  <a href="https://ajornamento.github.io/memorial/#/" target="_blank" rel="noopener noreferrer">새 창</a>
+  <div class="resourceReaderActions"><button type="button" class="resourceShareButton" data-share-link="memorialDialogExternal" data-share-title="memorialDialogTitle" aria-haspopup="dialog">공유</button><a id="memorialDialogExternal" href="https://ajornamento.github.io/memorial/#/" target="_blank" rel="noopener noreferrer">새 창</a></div>
  </header>
  <template id="memorialDialogFrame">
   <iframe title="위령 기도(연도)" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
@@ -315,6 +315,106 @@ if(diagEnabled){
   sessionDiag('시작 / 홈 화면 앱 '+standalone()+' / 백업 '+(exists?'있음':'없음'));
 }
 
+</script>
+<style>
+  .resourceReaderActions{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+  .resourceShareButton {
+    flex:0 0 auto;width:auto;min-height:34px;margin:0;padding:4px 8px;border-radius:7px;
+    border:1px solid #c8d8cf;background:#f7faf8;color:#244d3b;font:600 12px system-ui,sans-serif;cursor:pointer;
+  }
+  #choirMemorialReader .attendanceEmbedBar{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+  #choirMemorialReader .attendanceEmbedBar strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #choirMemorialReader .resourceShareButton,#memorialDialog .resourceShareButton {
+    min-height:34px;padding:4px 8px;border:1px solid #ffffff61;border-radius:7px;
+    background:#ffffff14;color:#fff;font:600 12px system-ui,sans-serif;
+  }
+  #choirMemorialReader .resourceReaderActions a,#memorialDialog .resourceReaderActions a{padding-inline:2px;font-size:12px}
+  #memorialDialog header{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+  #memorialDialog header strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+  #resourceShareDialog {
+    width:min(350px,calc(100% - 32px));max-width:none;box-sizing:border-box;
+    padding:16px;border:1px solid #d7e3db;border-radius:14px;background:#fff;color:#20392e;
+  }
+  #resourceShareDialog::backdrop{background:rgba(19,42,31,.43)}
+  #resourceShareDialog h2{margin:0 0 4px;font-size:17px}
+  #resourceShareDialog [data-share-title]{margin:0 0 12px;font-size:13px;overflow-wrap:anywhere}
+  #resourceShareDialog [data-share-actions]{display:flex;gap:6px}
+  #resourceShareDialog button {
+    flex:1;width:auto;min-height:42px;margin:0;padding:7px 6px;border:1px solid #c8d8cf;border-radius:8px;
+    background:#f7faf8;color:#244d3b;font:600 13px system-ui,sans-serif;white-space:nowrap;cursor:pointer;
+  }
+  #resourceShareDialog button:first-child{background:#244d3b;border-color:#244d3b;color:#fff}
+  #resourceShareDialog [data-share-qr] {margin:12px auto 0;width:min(220px,100%);aspect-ratio:1;display:block;background:#fff;image-rendering:pixelated}
+  #resourceShareDialog input{box-sizing:border-box;width:100%;margin-top:10px;padding:7px;font-size:16px}
+  #resourceShareDialog [data-share-status]{font-size:13px;margin:8px 0 0}
+  #resourceShareDialog [data-share-status]:empty{display:none}
+  #resourceShareDialog [hidden]{display:none!important}
+</style>
+<dialog id="resourceShareDialog" aria-labelledby="resourceShareHeading">
+  <h2 id="resourceShareHeading">공유</h2>
+  <p data-share-title></p>
+  <div data-share-actions>
+    <button type="button" data-share-copy>링크 복사</button>
+    <button type="button" data-share-make-qr>QR 코드</button>
+    <button type="button" data-share-close>닫기</button>
+  </div>
+  <img data-share-qr hidden alt="위령 기도 주소 QR 코드" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAAEoAQAAAADDfFG0AAABgklEQVR42u2ZQW7DQAwDyaL///L0IGkd2+ukxxZgAgSGwdOA4lIbo198vhRVVFFF9ddU35LkesYYS8i8vA2vKy9R1JgfjJm34XXjJathWcZyYXKTDK+9CiTKYiL59VllSfQ3vN7MY+ExrqjvyCe89rx8jKSLG6e34bUmkPs8es7J8Nqr6ji0K7f8Qs/pEzuV61R0B1jzm/EMr4sKLGz6dBT9KDv9azuPBY1Ke7lTX1MswuuiQrbVoKjm2hYLr1ufoAtEHYvLXF7hH163/XFZq5J/GgXx1ya/QAi6P1DE8BAMr6uqLiVWf5ApasmvbX7VpVcPIDOcx0oUXideFqZbxbFnT3cNr83+WLFVE8gskGu5DK8TL4uyWD3VpaGW3cLr4X7Cba8+Ist0+b9jk19T8vuecBbvzONeBay7+xX+HP4Lr2v/8rlAUK8cf71V0d7y7NzOPrTdH8dcmNfFkezbD/c5oHaUymB9u0Pya+OvFV5oLZG9UaZPPPevTFpUUUX1j1Q/ytS0Xu5TGJcAAAAASUVORK5CYII=">
+  <input type="text" data-share-url readonly hidden aria-label="공유 링크">
+  <p data-share-status role="status"></p>
+</dialog>
+<script>
+(() => {
+  const panel = document.getElementById('resourceShareDialog');
+  const address = panel.querySelector('[data-share-url]');
+  const status = panel.querySelector('[data-share-status]');
+  const qrImage = panel.querySelector('[data-share-qr]');
+
+  document.querySelectorAll('[data-share-link]').forEach(button => {
+    button.addEventListener('click', () => {
+      const link = document.getElementById(button.dataset.shareLink);
+      if (!link || !link.getAttribute('href') || link.getAttribute('href') === '#') return;
+      const url = new URL(link.href);
+      if (url.protocol !== 'https:' || url.username || url.password) return;
+      panel.querySelector('[data-share-title]').textContent = document.getElementById(button.dataset.shareTitle).textContent;
+      address.value = url.href;
+      address.hidden = true;
+      qrImage.hidden = true;
+      status.textContent = '';
+      panel.showModal();
+    });
+  });
+  panel.querySelector('[data-share-close]').addEventListener('click', () => panel.close());
+  panel.querySelector('[data-share-copy]').addEventListener('click', async () => {
+    const url = address.value;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (!panel.open || address.value !== url) return;
+      address.hidden = true;
+      status.textContent = '링크를 복사했습니다.';
+    } catch (_) {
+      if (!panel.open || address.value !== url) return;
+      address.hidden = false;
+      address.focus();
+      address.select();
+      address.setSelectionRange(0, address.value.length);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch (_) {}
+      address.hidden = copied;
+      status.textContent = copied ? '링크를 복사했습니다.' : '선택된 링크를 복사해 주세요.';
+      if (copied) panel.querySelector('[data-share-copy]').focus();
+    }
+  });
+  panel.querySelector('[data-share-make-qr]').addEventListener('click', () => {
+    try {
+      if (address.value !== "https://ajornamento.github.io/memorial/#/") throw new Error('Unexpected memorial link');
+      qrImage.hidden = false;
+      status.textContent = '카메라로 QR 코드를 스캔해 주세요.';
+    } catch (_) {
+      qrImage.hidden = true;
+      status.textContent = 'QR 코드를 만들지 못했습니다. 링크 복사를 이용해 주세요.';
+    }
+  });
+})();
 </script>
 </body>
 </html>
