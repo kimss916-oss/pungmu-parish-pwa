@@ -34,10 +34,28 @@ html,body{margin:0;width:100%;height:100%;background:#eef6fa;font-family:-apple-
 #pushBar span{flex:1;font-size:13px;color:#20343e}
 #pushEnable{background:#356b7d;color:#fff;border:0;border-radius:9px;padding:10px;font-weight:700}
 #pushDismiss{background:transparent;border:0;font-size:22px;color:#64757d}
+#memorialDialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0 0 env(safe-area-inset-bottom);border:0;background:#fff;color:#17362a}
+#memorialDialog[open]{display:flex;flex-direction:column}
+#memorialDialog header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:calc(5px + env(safe-area-inset-top)) 10px 5px;background:#25483a;color:#fff;font-size:15px}
+#memorialDialog button,#memorialDialog a{min-height:44px;display:inline-flex;align-items:center;background:none;border:0;color:inherit;font:inherit;white-space:nowrap}
+#memorialDialog button{justify-self:start;cursor:pointer}
+#memorialDialog a{justify-self:end}
+#memorialDialog iframe{flex:1;min-height:0;width:100%;border:0}
 </style>
 </head>
 <body>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbzkWUR-IBm2mFR0Kc8u2FzlZf_wuy4nm5Asj6O85pAcAUU0vHKpkmYvzvJJu2nwyjWI/exec" allow="clipboard-write"></iframe>
+
+<dialog id="memorialDialog" aria-labelledby="memorialDialogTitle">
+ <header>
+  <button id="memorialDialogClose" type="button" autofocus>‹ 성가대 홈</button>
+  <strong id="memorialDialogTitle">위령 기도(연도)</strong>
+  <a href="https://ajornamento.github.io/memorial/#/" target="_blank" rel="noopener noreferrer">새 창</a>
+ </header>
+ <template id="memorialDialogFrame">
+  <iframe title="위령 기도(연도)" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+ </template>
+</dialog>
 
 <div id="installBar">
  <img src="/pungmu-parish-pwa/icons/icon-192.png" alt="">
@@ -263,6 +281,24 @@ window.addEventListener('message',event=>{
     catch(e){sessionDiag('복원 응답 실패 '+e.name)}
   }
 });
+const memorialDialog=document.getElementById('memorialDialog');
+document.getElementById('memorialDialogClose').addEventListener('click',()=>memorialDialog.close());
+window.addEventListener('message',event=>{
+  const data=event.data;
+  if(data?.channel!=='PUNGMU_MEMORIAL_V1'||!allowedGASOrigin(event.origin)||!isSessionFrameSource(event.source))return;
+  if(typeof memorialDialog.showModal!=='function')return;
+  if(data.type==='PROBE'&&Number.isSafeInteger(data.requestId)){
+    event.source.postMessage({channel:'PUNGMU_MEMORIAL_V1',type:'READY',requestId:data.requestId},event.origin);
+  }else if(data.type==='OPEN'&&!memorialDialog.open){
+    if(!memorialDialog.querySelector('iframe')){
+      const frame=document.getElementById('memorialDialogFrame').content.firstElementChild.cloneNode(true);
+      frame.src=memorialDialog.querySelector('a').href;
+      memorialDialog.appendChild(frame);
+    }
+    memorialDialog.showModal();
+  }
+});
+
 if(diagEnabled){
   const panel=document.createElement('section');
   panel.id='sessionDiagPanel';
